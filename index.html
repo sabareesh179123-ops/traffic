@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traffic Engineering & Mathematics Simulator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- KaTeX for crisp mathematical formulas -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            900: '#0f172a',
+                            950: '#080d1a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #080d1a;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        /* Custom range slider styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #1e293b;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+            transition: transform 0.1s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #7dd3fc;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.65);
+        }
+        .glow-cyan { box-shadow: 0 0 20px rgba(6, 182, 212, 0.12); }
+        .glow-emerald { box-shadow: 0 0 20px rgba(16, 185, 129, 0.15); }
+        .katex { font-size: 1.02em; color: #f8fafc; }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+    <!-- Top Navigation Header -->
+    <header class="border-b border-slate-800 bg-slate-950/90 sticky top-0 z-30 backdrop-blur-md">
+        <div class="max-w-[1560px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <!-- Brand Title -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+                    <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">TrafficFlow<span class="text-cyan-400">Math</span></h1>
+                        <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">Engineering Lab</span>
+                    </div>
+                    <p class="text-xs text-slate-400 hidden sm:block">Mathematical Modeling of Macroscopic Flow, Queueing Theory & Arterial Coordination</p>
+                </div>
+            </div>
+
+            <!-- 3 Interactive Simulation Mode Tabs -->
+            <nav class="flex flex-wrap sm:flex-nowrap bg-slate-900/90 p-1 rounded-xl border border-slate-800 gap-1" role="tablist">
+                <button id="tab-btn-0" onclick="switchTab(0)" class="tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-2 bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 shadow-sm">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    <span>1. Fundamental Diagram</span>
+                </button>
+                <button id="tab-btn-1" onclick="switchTab(1)" class="tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent transition-all flex items-center justify-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span>2. Webster's & Queues</span>
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent transition-all flex items-center justify-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>3. Green Wave Sync</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-5">
+
+        <!-- ===================================================================== -->
+        <!-- MODE 1: FUNDAMENTAL DIAGRAM OF TRAFFIC FLOW (q = k * v)               -->
+        <!-- ===================================================================== -->
+        <section id="mode-0" class="mode-section grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left Column: Live Ring-Road Simulation + Real-Time Fundamental Charts -->
+            <div class="lg:col-span-8 flex flex-col gap-5">
+                <!-- Ring Road Canvas Card -->
+                <div class="glass-panel rounded-2xl p-4 sm:p-5 glow-cyan flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-white flex items-center gap-2">
+                                <span>Closed-Loop Highway & Car-Following Physics (IDM)</span>
+                                <span id="fd-regime-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">FREE FLOW</span>
+                            </h2>
+                            <p class="text-xs text-slate-400">2-lane 1.0 km circular track • Red glow indicates braking deceleration • Shockwaves propagate backward ($w < 0$)</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="triggerPhantomJam()" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold transition-all flex items-center gap-1.5 shadow-lg shadow-rose-500/10 active:scale-95">
+                                <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                <span>Trigger Phantom Brake</span>
+                            </button>
+                            <button onclick="resetMode0()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Reset</button>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full h-[310px] sm:h-[350px] rounded-xl bg-slate-950/90 border border-slate-800/80 overflow-hidden">
+                        <canvas id="canvas-ring"></canvas>
+                        <!-- Overlay Legend -->
+                        <div class="absolute bottom-3 left-3 flex flex-wrap gap-3 bg-slate-900/85 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-800 text-[11px] font-mono">
+                            <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400"></span>Cruising</span>
+                            <span class="flex items-center gap-1.5 text-amber-400"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Slowing</span>
+                            <span class="flex items-center gap-1.5 text-rose-500"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>Stopped / Jam</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Fundamental Diagram Charts (Flow vs Density & Speed vs Density) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="glass-panel rounded-2xl p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Flow–Density Curve: $q(k)$</h3>
+                            <span class="text-[11px] font-mono text-slate-400">veh/h vs veh/km</span>
+                        </div>
+                        <div class="w-full h-[210px] rounded-xl bg-slate-950/80 border border-slate-800/80">
+                            <canvas id="canvas-qk"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass-panel rounded-2xl p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Speed–Density Curve: $v(k)$</h3>
+                            <span class="text-[11px] font-mono text-slate-400">km/h vs veh/km</span>
+                        </div>
+                        <div class="w-full h-[210px] rounded-xl bg-slate-950/80 border border-slate-800/80">
+                            <canvas id="canvas-vk"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Controls, Real-Time Telemetry & Mathematical Equations -->
+            <div class="lg:col-span-4 flex flex-col gap-5">
+                <!-- Interactive Parameters -->
+                <div class="glass-panel rounded-2xl p-5 flex flex-col gap-4">
+                    <h3 class="text-sm font-semibold text-white uppercase tracking-wider border-b border-slate-800 pb-2.5">Traffic Stream Parameters</h3>
+
+                    <!-- Density Slider -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-300 font-medium">Vehicle Density ($k$)</span>
+                            <span class="font-mono text-cyan-400 font-semibold"><span id="val-k">45</span> veh/km</span>
+                        </div>
+                        <input id="slider-k" type="range" min="10" max="150" value="45" class="w-full" oninput="updateMode0Params()">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-mono mt-1">
+                            <span>10 (Free)</span>
+                            <span class="text-amber-400/80">~65 (Critical $k_c$)</span>
+                            <span>150 (Jam $k_j$)</span>
+                        </div>
+                    </div>
+
+                    <!-- Desired Speed Slider -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-300 font-medium">Free-Flow Speed ($v_{max}$)</span>
+                            <span class="font-mono text-emerald-400 font-semibold"><span id="val-vmax">90</span> km/h</span>
+                        </div>
+                        <input id="slider-vmax" type="range" min="40" max="130" value="90" class="w-full" oninput="updateMode0Params()">
+                    </div>
+
+                    <!-- Reaction Time / Headway T Slider -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-300 font-medium">Safe Time Headway ($T$)</span>
+                            <span class="font-mono text-amber-400 font-semibold"><span id="val-tau">1.4</span> s</span>
+                        </div>
+                        <input id="slider-tau" type="range" min="0.6" max="2.6" step="0.1" value="1.4" class="w-full" oninput="updateMode0Params()">
+                        <p class="text-[11px] text-slate-400 mt-1">Higher $T$ increases string instability & amplifies phantom jam waves.</p>
+                    </div>
+                </div>
+
+                <!-- Real-Time Calculated Telemetry -->
+                <div class="glass-panel rounded-2xl p-5">
+                    <h3 class="text-sm font-semibold text-white uppercase tracking-wider border-b border-slate-800 pb-2.5 mb-3">Live Telemetry & Equations</h3>
+
+                    <div class="grid grid-cols-2 gap-3 mb-4">
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">Measured Flow ($q$)</div>
+                            <div class="text-lg font-mono font-bold text-cyan-400 mt-0.5"><span id="stat-q">0</span> <span class="text-xs font-normal text-slate-400">veh/h</span></div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">Space Mean Speed ($v$)</div>
+                            <div class="text-lg font-mono font-bold text-emerald-400 mt-0.5"><span id="stat-v">0</span> <span class="text-xs font-normal text-slate-400">km/h</span></div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">Avg Spacing ($s = 1/k$)</div>
+                            <div class="text-lg font-mono font-bold text-slate-200 mt-0.5"><span id="stat-s">0</span> <span class="text-xs font-normal text-slate-400">m</span></div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">Shockwave Speed ($w$)</div>
+                            <div class="text-lg font-mono font-bold text-rose-400 mt-0.5"><span id="stat-w">-15.2</span> <span class="text-xs font-normal text-slate-400">km/h</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Mathematical Formulation Box -->
+                    <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5 space-y-2.5 text-xs text-slate-300">
+                        <div class="font-semibold text-cyan-300">1. Fundamental Traffic Identity:</div>
+                        <div class="py-1 px-2 bg-slate-900/90 rounded-lg overflow-x-auto" id="math-fd-1"></div>
+                        <div class="font-semibold text-cyan-300">2. Lighthill–Whitham–Richards (LWR) Wave Speed:</div>
+                        <div class="py-1 px-2 bg-slate-900/90 rounded-lg overflow-x-auto" id="math-fd-2"></div>
+                        <p class="text-[11px] text-slate-400 leading-relaxed">
+                            When density $k$ exceeds critical density $k_c$, the derivative $\frac{dq}{dk}$ turns negative—meaning congestion waves travel <strong>backward</strong> against traffic flow.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- MODE 2: SIGNAL TIMING & QUEUEING THEORY (WEBSTER'S & M/D/1 QUEUES)    -->
+        <!-- ===================================================================== -->
+        <section id="mode-1" class="mode-section hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left Column: 4-Way Intersection Simulation + Delay Comparison Chart -->
+            <div class="lg:col-span-8 flex flex-col gap-5">
+                <div class="glass-panel rounded-2xl p-4 sm:p-5 glow-cyan">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-white flex items-center gap-2">
+                                <span>4-Way Signalized Intersection & Queue Dynamics</span>
+                                <span id="los-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">LOS B</span>
+                            </h2>
+                            <p class="text-xs text-slate-400">Stochastic Poisson arrivals ($\lambda$) vs deterministic saturation discharge ($s$) during effective green ($g$)</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="optimizeWebster()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 transition-all flex items-center gap-1.5 active:scale-95">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                                <span>Auto-Optimize with Webster's Formula</span>
+                            </button>
+                            <button onclick="resetMode1()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Clear Queues</button>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full h-[360px] sm:h-[400px] rounded-xl bg-slate-950/90 border border-slate-800/80 overflow-hidden">
+                        <canvas id="canvas-intersection"></canvas>
+                        <!-- Signal Phase HUD -->
+                        <div class="absolute top-3 left-3 bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl p-2.5 text-xs font-mono space-y-1">
+                            <div class="flex items-center justify-between gap-4">
+                                <span class="text-slate-400">Phase Timer:</span>
+                                <span id="hud-cycle-timer" class="text-white font-bold">0.0s / 60s</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-4">
+                                <span class="text-slate-400">North-South:</span>
+                                <span id="hud-ns-light" class="text-emerald-400 font-bold">GREEN</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-4">
+                                <span class="text-slate-400">East-West:</span>
+                                <span id="hud-ew-light" class="text-rose-400 font-bold">RED</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Webster's Delay Curve Chart -->
+                <div class="glass-panel rounded-2xl p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-400">Webster's Average Delay $d(C)$ vs. Cycle Length $C$</h3>
+                        <span class="text-[11px] font-mono text-slate-400">Comparing Current Cycle $C$ vs. Optimal Cycle $C_o$</span>
+                    </div>
+                    <div class="w-full h-[200px] rounded-xl bg-slate-950/80 border border-slate-800/80">
+                        <canvas id="canvas-webster-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Controls & Queueing Telemetry -->
+            <div class="lg:col-span-4 flex flex-col gap-5">
+                <div class="glass-panel rounded-2xl p-5 flex flex-col gap-3.5">
+                    <h3 class="text-sm font-semibold text-white uppercase tracking-wider border-b border-slate-800 pb-2">Arrival Demand & Signal Timing</h3>
+
+                    <!-- NS Arrival Rate -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300 font-medium">North-South Arrival ($\lambda_{NS}$)</span>
+                            <span class="font-mono text-cyan-400 font-semibold"><span id="val-lambda-ns">650</span> veh/h</span>
+                        </div>
+                        <input id="slider-lambda-ns" type="range" min="150" max="1100" step="25" value="650" class="w-full" oninput="updateMode1Params()">
+                    </div>
+
+                    <!-- EW Arrival Rate -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300 font-medium">East-West Arrival ($\lambda_{EW}$)</span>
+                            <span class="font-mono text-amber-400 font-semibold"><span id="val-lambda-ew">450</span> veh/h</span>
+                        </div>
+                        <input id="slider-lambda-ew" type="range" min="150" max="1100" step="25" value="450" class="w-full" oninput="updateMode1Params()">
+                    </div>
+
+                    <!-- Saturation Flow -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300 font-medium">Saturation Flow Rate ($s$)</span>
+                            <span class="font-mono text-emerald-400 font-semibold"><span id="val-sat">1800</span> veh/h/ln</span>
+                        </div>
+                        <input id="slider-sat" type="range" min="1400" max="2200" step="50" value="1800" class="w-full" oninput="updateMode1Params()">
+                    </div>
+
+                    <!-- Cycle Length -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300 font-medium">Signal Cycle Length ($C$)</span>
+                            <span class="font-mono text-white font-semibold"><span id="val-cycle">60</span> s</span>
+                        </div>
+                        <input id="slider-cycle" type="range" min="30" max="140" step="2" value="60" class="w-full" oninput="updateMode1Params()">
+                    </div>
+
+                    <!-- Green Split NS -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300 font-medium">NS Green Split ($g_{NS} / C$)</span>
+                            <span class="font-mono text-cyan-300 font-semibold"><span id="val-split">50</span>%</span>
+                        </div>
+                        <input id="slider-split" type="range" min="20" max="80" step="1" value="50" class="w-full" oninput="updateMode1Params()">
+                    </div>
+                </div>
+
+                <!-- Queueing Telemetry & Webster Formula -->
+                <div class="glass-panel rounded-2xl p-5">
+                    <h3 class="text-sm font-semibold text-white uppercase tracking-wider border-b border-slate-800 pb-2 mb-3">Queueing Metrics & Optimization</h3>
+
+                    <div class="grid grid-cols-2 gap-2.5 mb-3.5">
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+                            <div class="text-[11px] text-slate-400">Webster Avg Delay ($d$)</div>
+                            <div class="text-base font-mono font-bold text-amber-400 mt-0.5"><span id="stat-delay">22.4</span> <span class="text-xs font-normal text-slate-400">s/veh</span></div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+                            <div class="text-[11px] text-slate-400">Optimal Cycle ($C_o$)</div>
+                            <div class="text-base font-mono font-bold text-emerald-400 mt-0.5"><span id="stat-co">54</span> <span class="text-xs font-normal text-slate-400">s</span></div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+                            <div class="text-[11px] text-slate-400">Flow Ratio Sum ($Y$)</div>
+                            <div class="text-base font-mono font-bold text-cyan-400 mt-0.5"><span id="stat-y">0.61</span></div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+                            <div class="text-[11px] text-slate-400">Active Queue (NS / EW)</div>
+                            <div class="text-base font-mono font-bold text-slate-200 mt-0.5"><span id="stat-queues">0 / 0</span> <span class="text-xs font-normal text-slate-400">veh</span></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3 space-y-2 text-xs text-slate-300">
+                        <div class="font-semibold text-amber-300">1. Webster's Optimal Cycle Length ($L = 8\text{s}$ lost):</div>
+                        <div class="py-1 px-2 bg-slate-900/90 rounded-lg overflow-x-auto" id="math-webster-1"></div>
+                        <div class="font-semibold text-amber-300">2. M/D/1 Uniform + Overflow Delay ($d$):</div>
+                        <div class="py-1 px-2 bg-slate-900/90 rounded-lg overflow-x-auto" id="math-webster-2"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- MODE 3: GREEN WAVE SYNCHRONIZATION (OFFSET & SPACE-TIME DIAGRAM)      -->
+        <!-- ===================================================================== -->
+        <section id="mode-2" class="mode-section hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left Column: Arterial Corridor Animation + Live Space-Time Diagram -->
+            <div class="lg:col-span-8 flex flex-col gap-5">
+                <!-- 4-Signal Arterial Corridor -->
+                <div class="glass-panel rounded-2xl p-4 sm:p-5 glow-emerald">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-white flex items-center gap-2">
+                                <span>4-Intersection Arterial Corridor</span>
+                                <span id="gw-sync-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">UNCOORDINATED</span>
+                            </h2>
+                            <p class="text-xs text-slate-400">Platoon progression across 4 evenly spaced intersections • Zero stops when offset $\Delta t = d / v$</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="syncGreenWave()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 transition-all flex items-center gap-1.5 active:scale-95">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                <span>Sync Green Wave ($\Delta t = d/v$)</span>
+                            </button>
+                            <button onclick="spawnPlatoon()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-medium border border-slate-700 transition">Release Platoon</button>
+                        </div>
+                    </div>
+
+                    <div class="w-full h-[215px] rounded-xl bg-slate-950/90 border border-slate-800/80 overflow-hidden">
+                        <canvas id="canvas-arterial"></canvas>
+                    </div>
+                </div>
+
+                <!-- Live Space-Time Diagram (Distance vs Time) -->
+                <div class="glass-panel rounded-2xl p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div>
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Space–Time Diagram: Position $x(t)$ vs. Time $t$</h3>
+                            <p class="text-[11px] text-slate-400">Diagonal lines = moving vehicles (slope $= v$) • Horizontal lines = stopped at red light</p>
+                        </div>
+                        <div class="flex items-center gap-3 text-[11px] font-mono">
+                            <span class="flex items-center gap-1 text-emerald-400"><span class="w-3 h-1.5 bg-emerald-500/70 inline-block"></span>Green Phase</span>
+                            <span class="flex items-center gap-1 text-rose-400"><span class="w-3 h-1.5 bg-rose-500/70 inline-block"></span>Red Phase</span>
+                            <span class="flex items-center gap-1 text-cyan-300"><span class="w-3 h-0.5 bg-cyan-300 inline-block"></span>Trajectory</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-[280px] rounded-xl bg-slate-950/90 border border-slate-800/80 overflow-hidden">
+                        <canvas id="canvas-spacetime"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Corridor Controls & Kinematics Math -->
+            <div class="lg:col-span-4 flex flex-col gap-5">
+                <div class="glass-panel rounded-2xl p-5 flex flex-col gap-4">
+                    <h3 class="text-sm font-semibold text-white uppercase tracking-wider border-b border-slate-800 pb-2">Corridor Geometry & Timing</h3>
+
+                    <!-- Progression Speed -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300 font-medium">Design Progression Speed ($v$)</span>
+                            <span class="font-mono text-emerald-400 font-semibold"><span id="val-gw-speed">50</span> km/h (<span id="val-gw-ms">13.9</span> m/s)</span>
+                        </div>
+                        <input id="slider-gw-speed" type="range" min="30" max="80" step="2" value="50" class="w-full" oninput="updateMode2Params()">
+                    </div>
+
+                    <!-- Signal Spacing -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300 font-medium">Intersection Spacing ($d$)</span>
+                            <span class="font-mono text-cyan-400 font-semibold"><span id="val-gw-dist">300</span> m</span>
+                        </div>
+                        <input id="slider-gw-dist" type="range" min="150" max="600" step="25" value="300" class="w-full" oninput="updateMode2Params()">
+                    </div>
+
+                    <!-- Cycle Length -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300 font-medium">Common Cycle Length ($C$)</span>
+                            <span class="font-mono text-white font-semibold"><span id="val-gw-cycle">40</span> s</span>
+                        </div>
+                        <input id="slider-gw-cycle" type="range" min="24" max="70" step="2" value="40" class="w-full" oninput="updateMode2Params()">
+                    </div>
+
+                    <!-- Phase Offset per Signal -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300 font-medium">Signal Phase Offset ($\Delta t$)</span>
+                            <span class="font-mono text-amber-400 font-semibold"><span id="val-gw-offset">0.0</span> s</span>
+                        </div>
+                        <input id="slider-gw-offset" type="range" min="0" max="40" step="0.5" value="0" class="w-full" oninput="updateMode2Params()">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-mono mt-1">
+                            <span>0s (Simultaneous)</span>
+                            <span class="text-emerald-400">Ideal: <span id="ideal-offset-hint">21.6</span>s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Telemetry & Wave Equations -->
+                <div class="glass-panel rounded-2xl p-5">
+                    <h3 class="text-sm font-semibold text-white uppercase tracking-wider border-b border-slate-800 pb-2 mb-3">Progression Efficiency & Kinematics</h3>
+
+                    <div class="grid grid-cols-2 gap-3 mb-4">
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">Ideal Offset ($\Delta t^*$)</div>
+                            <div class="text-lg font-mono font-bold text-emerald-400 mt-0.5"><span id="stat-ideal-offset">21.6</span> <span class="text-xs font-normal text-slate-400">s</span></div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">Green Bandwidth ($B$)</div>
+                            <div class="text-lg font-mono font-bold text-cyan-400 mt-0.5"><span id="stat-bandwidth">20.0</span> <span class="text-xs font-normal text-slate-400">s</span></div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">Corridor Travel Time</div>
+                            <div class="text-lg font-mono font-bold text-slate-200 mt-0.5"><span id="stat-corridor-time">64.8</span> <span class="text-xs font-normal text-slate-400">s</span></div>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">Platoon Stops</div>
+                            <div class="text-lg font-mono font-bold text-rose-400 mt-0.5"><span id="stat-platoon-stops">0</span></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5 space-y-2.5 text-xs text-slate-300">
+                        <div class="font-semibold text-emerald-300">1. Kinematic Offset Synchronization:</div>
+                        <div class="py-1 px-2 bg-slate-900/90 rounded-lg overflow-x-auto" id="math-gw-1"></div>
+                        <div class="font-semibold text-emerald-300">2. Intersection $n$ Green Window ($n = 0,1,2,3$):</div>
+                        <div class="py-1 px-2 bg-slate-900/90 rounded-lg overflow-x-auto" id="math-gw-2"></div>
+                        <p class="text-[11px] text-slate-400 leading-relaxed">
+                            When the phase offset $\Delta t$ equals the travel time $d/v$ modulo cycle length $C$, the trajectory slope $\frac{dx}{dt} = v$ threads directly through the diagonal green corridor.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. INITIALIZATION & KATEX FORMULA RENDERING
+        // =========================================================================
+        let activeTab = 0;
+
+        function renderFormulas() {
+            if (typeof katex === 'undefined') return;
+            katex.render("q = k \\cdot v \\quad \\left[\\frac{\\text{veh}}{\\text{h}} = \\frac{\\text{veh}}{\\text{km}} \\times \\frac{\\text{km}}{\\text{h}}\\right]", document.getElementById('math-fd-1'), { throwOnError: false });
+            katex.render("w = \\frac{dq}{dk} = v + k\\frac{dv}{dk}", document.getElementById('math-fd-2'), { throwOnError: false });
+
+            katex.render("C_o = \\frac{1.5L + 5}{1 - Y}, \\quad Y = \\sum_{i} \\frac{\\lambda_i}{s_i}", document.getElementById('math-webster-1'), { throwOnError: false });
+            katex.render("d = \\frac{C(1 - g/C)^2}{2(1 - \\lambda/s)} + \\frac{x^2}{2\\lambda(1 - x)}", document.getElementById('math-webster-2'), { throwOnError: false });
+
+            katex.render("\\Delta t = \\left(\\frac{d}{v}\\right) \\bmod C", document.getElementById('math-gw-1'), { throwOnError: false });
+            katex.render("t_{\\text{green}, n} = n \\cdot \\Delta t + m \\cdot C, \\quad m \\in \\mathbb{Z}", document.getElementById('math-gw-2'), { throwOnError: false });
+        }
+
+        function switchTab(idx) {
+            activeTab = idx;
+            document.querySelectorAll('.mode-section').forEach((sec, i) => {
+                sec.classList.toggle('hidden', i !== idx);
+            });
+            document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+                if (i === idx) {
+                    btn.className = "tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-2 bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 shadow-sm";
+                } else {
+                    btn.className = "tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent transition-all flex items-center justify-center gap-2";
+                }
+            });
+            resizeAllCanvases();
+        }
+
+        // Responsive High-DPI Canvas Resizer
+        function setupCanvas(canvas) {
+            if (!canvas) return null;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            if (rect.width > 0 && rect.height > 0) {
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+                const ctx = canvas.getContext('2d');
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                return { ctx, width: rect.width, height: rect.height };
+            }
+            return null;
+        }
+
+        const canvases = {};
+        function resizeAllCanvases() {
+            ['canvas-ring', 'canvas-qk', 'canvas-vk', 'canvas-intersection', 'canvas-webster-chart', 'canvas-arterial', 'canvas-spacetime'].forEach(id => {
+                const el = document.getElementById(id);
+                const setup = setupCanvas(el);
+                if (setup) canvases[id] = setup;
+            });
+        }
+        window.addEventListener('resize', resizeAllCanvases);
+
+        // =========================================================================
+        // 2. MODE 1: FUNDAMENTAL DIAGRAM OF TRAFFIC FLOW (IDM RING ROAD)
+        // =========================================================================
+        const TRACK_LENGTH = 1000; // 1000 meters = 1.0 km
+        const VEH_LENGTH = 4.5;    // meters
+        const MIN_GAP = 2.5;       // s0 minimum bumper-to-bumper jam spacing (m)
+        const MAX_ACCEL = 1.8;     // m/s^2
+        const COMF_DECEL = 2.4;    // m/s^2
+
+        let m0 = {
+            k: 45,          // total density across 2 lanes (veh/km)
+            vmaxKmh: 90,    // km/h
+            tau: 1.4,       // safe time headway (s)
+            vehicles: [],   // array of vehicle objects per lane
+            history: [],    // sampled (k, q, v) points for live scatter plot
+            sampleTimer: 0
+        };
+
+        function initVehiclesMode0() {
+            const perLane = Math.max(4, Math.round(m0.k / 2));
+            m0.vehicles = [[], []];
+            const vmax = m0.vmaxKmh / 3.6;
+            for (let lane = 0; lane < 2; lane++) {
+                const spacing = TRACK_LENGTH / perLane;
+                for (let i = 0; i < perLane; i++) {
+                    // Slight initial perturbation when density is high to showcase realistic dynamics
+                    const jitter = (i === 0 ? -1.5 : 0);
+                    m0.vehicles[lane].push({
+                        x: (i * spacing + jitter + TRACK_LENGTH) % TRACK_LENGTH,
+                        v: Math.min(vmax, Math.max(2, (spacing - VEH_LENGTH - MIN_GAP) / m0.tau)),
+                        a: 0,
+                        brakingTimer: 0
+                    });
+                }
+            }
+        }
+
+        function updateMode0Params() {
+            const newK = parseInt(document.getElementById('slider-k').value);
+            m0.vmaxKmh = parseInt(document.getElementById('slider-vmax').value);
+            m0.tau = parseFloat(document.getElementById('slider-tau').value);
+
+            document.getElementById('val-k').textContent = newK;
+            document.getElementById('val-vmax').textContent = m0.vmaxKmh;
+            document.getElementById('val-tau').textContent = m0.tau.toFixed(1);
+
+            if (newK !== m0.k) {
+                m0.k = newK;
+                initVehiclesMode0();
+            }
+        }
+
+        function triggerPhantomJam() {
+            // Force lead car in lane 0 (and one in lane 1) to tap brakes sharply
+            if (m0.vehicles[0].length > 0) {
+                m0.vehicles[0][0].brakingTimer = 1.6;
+            }
+            if (m0.vehicles[1].length > 2) {
+                m0.vehicles[1][2].brakingTimer = 1.4;
+            }
+        }
+
+        function resetMode0() {
+            m0.history = [];
+            initVehiclesMode0();
+        }
+
+        // Theoretical Equilibrium Speed v_eq(k) for 2-lane IDM
+        function getTheoreticalEquilibrium(kTotal) {
+            const kLane = kTotal / 2; // veh/km per lane
+            const spacing = 1000 / Math.max(1, kLane); // meters per car
+            const netGap = Math.max(0, spacing - VEH_LENGTH - MIN_GAP);
+            const vmax = m0.vmaxKmh / 3.6;
+            // Solve v / vmax = 1 - ((s0 + v*T) / spacing)^2 roughly via smooth IDM equilibrium
+            let v = vmax;
+            for (let iter = 0; iter < 12; iter++) {
+                const sStar = MIN_GAP + v * m0.tau;
+                const ratio = Math.min(0.999, sStar / Math.max(MIN_GAP + 0.5, spacing - VEH_LENGTH));
+                const vNext = vmax * Math.pow(Math.max(0, 1 - Math.pow(ratio, 4)), 0.25);
+                v = 0.5 * v + 0.5 * vNext;
+            }
+            const vKmh = v * 3.6;
+            const qTotal = kTotal * vKmh;
+            return { vKmh, qTotal };
+        }
+
+        function stepMode0(dt) {
+            const subSteps = 4;
+            const subDt = dt / subSteps;
+            const vmax = m0.vmaxKmh / 3.6;
+
+            for (let s = 0; s < subSteps; s++) {
+                for (let lane = 0; lane < 2; lane++) {
+                    const list = m0.vehicles[lane];
+                    const n = list.length;
+                    if (n === 0) continue;
+
+                    const accels = new Array(n);
+                    for (let i = 0; i < n; i++) {
+                        const curr = list[i];
+                        const lead = list[(i + 1) % n];
+                        let dx = (lead.x - curr.x + TRACK_LENGTH) % TRACK_LENGTH - VEH_LENGTH;
+                        if (dx < 0.2) dx = 0.2;
+                        const dv = curr.v - lead.v;
+
+                        // Intelligent Driver Model (IDM)
+                        const sStar = MIN_GAP + Math.max(0, curr.v * m0.tau + (curr.v * dv) / (2 * Math.sqrt(MAX_ACCEL * COMF_DECEL)));
+                        let a = MAX_ACCEL * (1 - Math.pow(curr.v / vmax, 4) - Math.pow(sStar / dx, 2));
+
+                        if (curr.brakingTimer > 0) {
+                            curr.brakingTimer -= subDt;
+                            a = -5.5; // Sharp brake tap
+                        }
+                        accels[i] = Math.max(-7.5, Math.min(MAX_ACCEL, a));
+                    }
+
+                    for (let i = 0; i < n; i++) {
+                        const curr = list[i];
+                        curr.a = accels[i];
+                        curr.v = Math.max(0, Math.min(vmax * 1.05, curr.v + curr.a * subDt));
+                        curr.x = (curr.x + curr.v * subDt) % TRACK_LENGTH;
+                    }
+                }
+            }
+
+            // Compute live macroscopic telemetry
+            let sumV = 0;
+            let count = 0;
+            let minV = 999;
+            for (let lane = 0; lane < 2; lane++) {
+                for (const car of m0.vehicles[lane]) {
+                    sumV += car.v;
+                    if (car.v < minV) minV = car.v;
+                    count++;
+                }
+            }
+            const avgVms = count > 0 ? sumV / count : 0;
+            const avgVkmh = avgVms * 3.6;
+            const actualK = count; // since track is 1.0 km total
+            const q = actualK * avgVkmh;
+            const avgSpacing = 1000 / Math.max(1, actualK / 2);
+
+            // Estimate shockwave speed dq/dk numerically around current k
+            const eps = 2;
+            const qPlus = getTheoreticalEquilibrium(Math.min(180, actualK + eps)).qTotal;
+            const qMinus = getTheoreticalEquilibrium(Math.max(4, actualK - eps)).qTotal;
+            const waveSpeed = (qPlus - qMinus) / (2 * eps);
+
+            // Update DOM stats
+            document.getElementById('stat-q').textContent = Math.round(q);
+            document.getElementById('stat-v').textContent = avgVkmh.toFixed(1);
+            document.getElementById('stat-s').textContent = avgSpacing.toFixed(1);
+            document.getElementById('stat-w').textContent = (waveSpeed >= 0 ? '+' : '') + waveSpeed.toFixed(1);
+
+            // Update Traffic Regime Badge
+            const badge = document.getElementById('fd-regime-badge');
+            if (minV * 3.6 < 12 && actualK > 45) {
+                badge.textContent = "STOP-AND-GO SHOCKWAVE";
+                badge.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30";
+            } else if (waveSpeed < 0) {
+                badge.textContent = "CONGESTED (dq/dk < 0)";
+                badge.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30";
+            } else {
+                badge.textContent = "FREE FLOW (dq/dk > 0)";
+                badge.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+            }
+
+            m0.sampleTimer += dt;
+            if (m0.sampleTimer > 0.25) {
+                m0.sampleTimer = 0;
+                m0.history.push({ k: actualK, q, v: avgVkmh });
+                if (m0.history.length > 40) m0.history.shift();
+            }
+
+            return { actualK, q, avgVkmh, vmaxKmh: m0.vmaxKmh };
+        }
+
+        function drawMode0(telemetry) {
+            // 1. Draw Circular Highway
+            const ring = canvases['canvas-ring'];
+            if (ring) {
+                const { ctx, width, height } = ring;
+                ctx.clearRect(0, 0, width, height);
+
+                const cx = width / 2;
+                const cy = height / 2;
+                const outerR = Math.min(width, height) * 0.41;
+                const roadW = 46;
+                const midR = outerR - roadW / 2;
+
+                // Subtle radial grid
+                ctx.strokeStyle = 'rgba(30, 41, 59, 0.5)';
+                ctx.lineWidth = 1;
+                for (let r = 40; r < Math.max(width, height); r += 45) {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // Asphalt Road Ring
+                ctx.beginPath();
+                ctx.arc(cx, cy, midR, 0, Math.PI * 2);
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = roadW;
+                ctx.stroke();
+
+                // Outer & Inner Shoulder Lines
+                ctx.beginPath();
+                ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, outerR - roadW, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Dashed Lane Divider
+                ctx.save();
+                ctx.setLineDash([10, 10]);
+                ctx.beginPath();
+                ctx.arc(cx, cy, midR, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.restore();
+
+                // Center Telemetry Hub
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '600 11px JetBrains Mono';
+                ctx.textAlign = 'center';
+                ctx.fillText('RING TRACK: 1.00 km', cx, cy - 16);
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = '700 18px JetBrains Mono';
+                ctx.fillText(`${Math.round(telemetry.q)} veh/h`, cx, cy + 6);
+                ctx.fillStyle = '#64748b';
+                ctx.font = '500 11px JetBrains Mono';
+                ctx.fillText(`k = ${telemetry.actualK} veh/km • v = ${telemetry.avgVkmh.toFixed(1)} km/h`, cx, cy + 24);
+
+                // Draw Vehicles
+                const vmaxMs = m0.vmaxKmh / 3.6;
+                for (let lane = 0; lane < 2; lane++) {
+                    const laneR = outerR - (lane === 0 ? roadW * 0.27 : roadW * 0.73);
+                    for (const car of m0.vehicles[lane]) {
+                        const angle = (car.x / TRACK_LENGTH) * Math.PI * 2 - Math.PI / 2;
+                        const vx = cx + Math.cos(angle) * laneR;
+                        const vy = cy + Math.sin(angle) * laneR;
+
+                        const speedRatio = Math.min(1, car.v / Math.max(1, vmaxMs));
+                        let color = '#10b981'; // emerald
+                        if (speedRatio < 0.25) color = '#f43f5e'; // crimson
+                        else if (speedRatio < 0.65) color = '#f59e0b'; // amber
+
+                        ctx.save();
+                        ctx.translate(vx, vy);
+                        ctx.rotate(angle + Math.PI / 2);
+
+                        // Brake light glow when decelerating
+                        if (car.a < -1.0 || speedRatio < 0.2) {
+                            ctx.shadowColor = '#f43f5e';
+                            ctx.shadowBlur = 10;
+                            ctx.fillStyle = '#fb7185';
+                            ctx.fillRect(-4.5, 4, 9, 3);
+                            ctx.shadowBlur = 0;
+                        }
+
+                        // Car body
+                        ctx.fillStyle = color;
+                        ctx.beginPath();
+                        ctx.roundRect(-4, -6.5, 8, 13, 2.5);
+                        ctx.fill();
+
+                        // Windshield
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillRect(-2.8, -3.5, 5.6, 3);
+                        ctx.restore();
+                    }
+                }
+            }
+
+            // 2. Draw Flow-Density q(k) & Speed-Density v(k) Charts
+            drawFDChart(canvases['canvas-qk'], 'q', telemetry);
+            drawFDChart(canvases['canvas-vk'], 'v', telemetry);
+        }
+
+        function drawFDChart(canvasObj, metric, telemetry) {
+            if (!canvasObj) return;
+            const { ctx, width, height } = canvasObj;
+            ctx.clearRect(0, 0, width, height);
+
+            const padL = 44, padR = 16, padT = 16, padB = 28;
+            const plotW = width - padL - padR;
+            const plotH = height - padT - padB;
+            const maxK = 160;
+            const maxY = metric === 'q' ? 4500 : 140;
+
+            // Grid lines
+            ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.font = '10px JetBrains Mono';
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'right';
+
+            for (let i = 0; i <= 4; i++) {
+                const y = padT + (plotH * i) / 4;
+                const val = Math.round(maxY * (1 - i / 4));
+                ctx.beginPath();
+                ctx.moveTo(padL, y);
+                ctx.lineTo(padL + plotW, y);
+                ctx.stroke();
+                ctx.fillText(val, padL - 6, y + 3);
+            }
+
+            ctx.textAlign = 'center';
+            for (let kTick = 0; kTick <= maxK; kTick += 40) {
+                const x = padL + (kTick / maxK) * plotW;
+                ctx.fillText(kTick, x, height - 8);
+            }
+
+            // Theoretical Equilibrium Curve
+            ctx.beginPath();
+            let peakK = 0, peakQ = 0;
+            for (let k = 2; k <= maxK; k += 2) {
+                const eq = getTheoreticalEquilibrium(k);
+                if (eq.qTotal > peakQ) {
+                    peakQ = eq.qTotal;
+                    peakK = k;
+                }
+                const val = metric === 'q' ? eq.qTotal : eq.vKmh;
+                const px = padL + (k / maxK) * plotW;
+                const py = padT + plotH - Math.min(plotH, (val / maxY) * plotH);
+                if (k === 2) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = metric === 'q' ? 'rgba(56, 189, 248, 0.55)' : 'rgba(16, 185, 129, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Critical Density Vertical Dashed Marker
+            const critX = padL + (peakK / maxK) * plotW;
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
+            ctx.beginPath();
+            ctx.moveTo(critX, padT);
+            ctx.lineTo(critX, padT + plotH);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = '10px JetBrains Mono';
+            ctx.fillText(`kc≈${peakK}`, critX, padT + 10);
+
+            // Live Operating Point
+            const curVal = metric === 'q' ? telemetry.q : telemetry.avgVkmh;
+            const curX = padL + Math.min(1, telemetry.actualK / maxK) * plotW;
+            const curY = padT + plotH - Math.min(plotH, (curVal / maxY) * plotH);
+
+            ctx.beginPath();
+            ctx.arc(curX, curY, 6, 0, Math.PI * 2);
+            ctx.fillStyle = metric === 'q' ? '#38bdf8' : '#10b981';
+            ctx.shadowColor = metric === 'q' ? '#38bdf8' : '#10b981';
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+        }
+
+        // =========================================================================
+        // 3. MODE 2: SIGNAL TIMING & QUEUEING THEORY (WEBSTER'S & M/D/1)
+        // =========================================================================
+        const LOST_TIME_L = 8; // Total lost time per cycle (4s per phase * 2 phases)
+        let m1 = {
+            lambdaNS: 650, // veh/h
+            lambdaEW: 450, // veh/h
+            satFlow: 1800, // veh/h
+            cycle: 60,     // seconds
+            splitNS: 0.50, // fraction of cycle
+            timer: 0,
+            carsNS: [],    // moving/queued cars along NS
+            carsEW: [],    // moving/queued cars along EW
+            spawnAccNS: 0,
+            spawnAccEW: 0
+        };
+
+        function updateMode1Params() {
+            m1.lambdaNS = parseInt(document.getElementById('slider-lambda-ns').value);
+            m1.lambdaEW = parseInt(document.getElementById('slider-lambda-ew').value);
+            m1.satFlow = parseInt(document.getElementById('slider-sat').value);
+            m1.cycle = parseInt(document.getElementById('slider-cycle').value);
+            m1.splitNS = parseInt(document.getElementById('slider-split').value) / 100;
+
+            document.getElementById('val-lambda-ns').textContent = m1.lambdaNS;
+            document.getElementById('val-lambda-ew').textContent = m1.lambdaEW;
+            document.getElementById('val-sat').textContent = m1.satFlow;
+            document.getElementById('val-cycle').textContent = m1.cycle;
+            document.getElementById('val-split').textContent = Math.round(m1.splitNS * 100);
+        }
+
+        // Calculate Webster's Optimal Cycle & Average Delay
+        function computeWebsterMetrics(cycleLen, splitNS) {
+            const yNS = m1.lambdaNS / m1.satFlow;
+            const yEW = m1.lambdaEW / m1.satFlow;
+            const Y = yNS + yEW;
+
+            // Webster's optimal cycle formula: Co = (1.5L + 5) / (1 - Y)
+            const denom = Math.max(0.08, 1 - Y);
+            const Co = Math.min(140, Math.max(30, (1.5 * LOST_TIME_L + 5) / denom));
+
+            // Effective green times (subtract 4s yellow/all-red lost time per phase)
+            const gNS = Math.max(6, cycleLen * splitNS - 4);
+            const gEW = Math.max(6, cycleLen * (1 - splitNS) - 4);
+
+            const uNS = gNS / cycleLen;
+            const uEW = gEW / cycleLen;
+
+            // Degree of saturation x = lambda / (s * u)
+            const xNS = Math.min(0.98, yNS / Math.max(0.05, uNS));
+            const xEW = Math.min(0.98, yEW / Math.max(0.05, uEW));
+
+            // Webster's two-term delay formula (uniform + random overflow)
+            const dNS = (cycleLen * Math.pow(1 - uNS, 2)) / (2 * (1 - Math.min(0.95, yNS))) +
+                        (xNS * xNS) / (2 * (m1.lambdaNS / 3600) * Math.max(0.02, 1 - xNS));
+            const dEW = (cycleLen * Math.pow(1 - uEW, 2)) / (2 * (1 - Math.min(0.95, yEW))) +
+                        (xEW * xEW) / (2 * (m1.lambdaEW / 3600) * Math.max(0.02, 1 - xEW));
+
+            const avgDelay = (dNS * m1.lambdaNS + dEW * m1.lambdaEW) / (m1.lambdaNS + m1.lambdaEW);
+            return { Co, Y, yNS, yEW, avgDelay: Math.min(180, avgDelay), xNS, xEW };
+        }
+
+        function optimizeWebster() {
+            const metrics = computeWebsterMetrics(m1.cycle, m1.splitNS);
+            const optCycle = Math.round(metrics.Co);
+            const optSplit = Math.round((metrics.yNS / Math.max(0.01, metrics.Y)) * 100);
+            const clampedSplit = Math.max(20, Math.min(80, optSplit));
+
+            document.getElementById('slider-cycle').value = optCycle;
+            document.getElementById('slider-split').value = clampedSplit;
+            updateMode1Params();
+        }
+
+        function resetMode1() {
+            m1.carsNS = [];
+            m1.carsEW = [];
+            m1.timer = 0;
+        }
+
+        function stepMode1(dt) {
+            m1.timer = (m1.timer + dt) % m1.cycle;
+            const nsPhaseEnd = m1.cycle * m1.splitNS;
+            const yellowDur = 3.0;
+
+            let nsState = 'RED', ewState = 'RED';
+            if (m1.timer < nsPhaseEnd - yellowDur) {
+                nsState = 'GREEN';
+            } else if (m1.timer < nsPhaseEnd) {
+                nsState = 'YELLOW';
+            } else if (m1.timer < m1.cycle - yellowDur) {
+                ewState = 'GREEN';
+            } else {
+                ewState = 'YELLOW';
+            }
+
+            // Update HUD
+            document.getElementById('hud-cycle-timer').textContent = `${m1.timer.toFixed(1)}s / ${m1.cycle}s`;
+            const nsEl = document.getElementById('hud-ns-light');
+            const ewEl = document.getElementById('hud-ew-light');
+            nsEl.textContent = nsState;
+            nsEl.className = nsState === 'GREEN' ? 'text-emerald-400 font-bold' : (nsState === 'YELLOW' ? 'text-amber-400 font-bold' : 'text-rose-400 font-bold');
+            ewEl.textContent = ewState;
+            ewEl.className = ewState === 'GREEN' ? 'text-emerald-400 font-bold' : (ewState === 'YELLOW' ? 'text-amber-400 font-bold' : 'text-rose-400 font-bold');
+
+            // Poisson arrivals (visualized at 2.5x time scale so queues build dynamically)
+            const simRateScale = 2.2;
+            m1.spawnAccNS += (m1.lambdaNS / 3600) * dt * simRateScale;
+            if (m1.spawnAccNS >= 1 && m1.carsNS.length < 22) {
+                m1.spawnAccNS -= 1;
+                const lastPos = m1.carsNS.length > 0 ? m1.carsNS[m1.carsNS.length - 1].pos : -30;
+                if (lastPos > -160) {
+                    m1.carsNS.push({ pos: Math.min(-185, lastPos - 22), speed: 45 });
+                }
+            }
+
+            m1.spawnAccEW += (m1.lambdaEW / 3600) * dt * simRateScale;
+            if (m1.spawnAccEW >= 1 && m1.carsEW.length < 22) {
+                m1.spawnAccEW -= 1;
+                const lastPos = m1.carsEW.length > 0 ? m1.carsEW[m1.carsEW.length - 1].pos : -30;
+                if (lastPos > -240) {
+                    m1.carsEW.push({ pos: Math.min(-260, lastPos - 22), speed: 45 });
+                }
+            }
+
+            // Move vehicles (stop line is at pos = -34)
+            const stopLine = -36;
+            const maxSpd = 65; // px/s
+
+            function advanceLane(cars, lightState) {
+                let queuedCount = 0;
+                for (let i = 0; i < cars.length; i++) {
+                    const c = cars[i];
+                    let targetSpd = maxSpd;
+
+                    // Distance to stop line if red/yellow and car hasn't crossed stop line
+                    if (lightState !== 'GREEN' && c.pos <= stopLine + 2) {
+                        const distToStop = stopLine - c.pos;
+                        if (distToStop < 45) {
+                            targetSpd = Math.max(0, (distToStop / 45) * maxSpd);
+                        }
+                    }
+
+                    // Distance to car ahead
+                    if (i > 0) {
+                        const gap = cars[i - 1].pos - c.pos - 18;
+                        if (gap < 30) {
+                            targetSpd = Math.min(targetSpd, Math.max(0, (gap / 30) * maxSpd));
+                        }
+                    }
+
+                    c.speed += (targetSpd - c.speed) * Math.min(1, dt * 6);
+                    c.pos += c.speed * dt;
+                    if (c.speed < 5 && c.pos <= stopLine + 5) queuedCount++;
+                }
+                // Remove cars that cleared intersection
+                while (cars.length > 0 && cars[0].pos > 280) {
+                    cars.shift();
+                }
+                return queuedCount;
+            }
+
+            const qNS = advanceLane(m1.carsNS, nsState);
+            const qEW = advanceLane(m1.carsEW, ewState);
+
+            // Compute Webster Analytical Metrics
+            const metrics = computeWebsterMetrics(m1.cycle, m1.splitNS);
+            document.getElementById('stat-delay').textContent = metrics.avgDelay.toFixed(1);
+            document.getElementById('stat-co').textContent = Math.round(metrics.Co);
+            document.getElementById('stat-y').textContent = metrics.Y.toFixed(2);
+            document.getElementById('stat-queues').textContent = `${qNS} / ${qEW}`;
+
+            // Update Level of Service (HCM LOS A–F thresholds)
+            const losBadge = document.getElementById('los-badge');
+            const d = metrics.avgDelay;
+            let los = 'LOS A', cls = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+            if (d > 80) { los = 'LOS F (OVERSATURATED)'; cls = 'bg-rose-500/20 text-rose-400 border-rose-500/40'; }
+            else if (d > 55) { los = 'LOS E'; cls = 'bg-rose-500/15 text-rose-300 border-rose-500/30'; }
+            else if (d > 35) { los = 'LOS D'; cls = 'bg-amber-500/15 text-amber-400 border-amber-500/30'; }
+            else if (d > 20) { los = 'LOS C'; cls = 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'; }
+            else if (d > 10) { los = 'LOS B'; cls = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'; }
+            losBadge.textContent = los;
+            losBadge.className = `text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${cls}`;
+
+            return { nsState, ewState, metrics };
+        }
+
+        function drawMode1(state) {
+            const inter = canvases['canvas-intersection'];
+            if (inter) {
+                const { ctx, width, height } = inter;
+                ctx.clearRect(0, 0, width, height);
+
+                const cx = width / 2;
+                const cy = height / 2;
+                const roadHalf = 28;
+
+                // Roads
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(cx - roadHalf, 0, roadHalf * 2, height);
+                ctx.fillRect(0, cy - roadHalf, width, roadHalf * 2);
+
+                // Center Yellow Double Lines
+                ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(cx, 0); ctx.lineTo(cx, cy - roadHalf);
+                ctx.moveTo(cx, cy + roadHalf); ctx.lineTo(cx, height);
+                ctx.moveTo(0, cy); ctx.lineTo(cx - roadHalf, cy);
+                ctx.moveTo(cx + roadHalf, cy); ctx.lineTo(width, cy);
+                ctx.stroke();
+
+                // Stop Lines
+                ctx.strokeStyle = '#f8fafc';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                // Southbound stop line (top)
+                ctx.moveTo(cx - roadHalf, cy - 32); ctx.lineTo(cx, cy - 32);
+                // Eastbound stop line (left)
+                ctx.moveTo(cx - 32, cy); ctx.lineTo(cx - 32, cy + roadHalf);
+                ctx.stroke();
+
+                // Traffic Signal Heads
+                function drawSignal(x, y, lightState) {
+                    ctx.fillStyle = '#0f172a';
+                    ctx.strokeStyle = '#475569';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.roundRect(x - 10, y - 10, 20, 20, 5);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    const col = lightState === 'GREEN' ? '#10b981' : (lightState === 'YELLOW' ? '#f59e0b' : '#f43f5e');
+                    ctx.beginPath();
+                    ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+                    ctx.fillStyle = col;
+                    ctx.shadowColor = col;
+                    ctx.shadowBlur = 12;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+
+                drawSignal(cx - roadHalf - 16, cy - 36, state.nsState);
+                drawSignal(cx - 36, cy + roadHalf + 16, state.ewState);
+
+                // Draw North-South Vehicles (moving top-to-bottom in left lane)
+                for (const c of m1.carsNS) {
+                    const vx = cx - roadHalf / 2;
+                    const vy = cy + c.pos;
+                    ctx.fillStyle = c.speed < 8 ? '#fb7185' : '#38bdf8';
+                    ctx.beginPath();
+                    ctx.roundRect(vx - 6, vy - 8, 12, 16, 3);
+                    ctx.fill();
+                }
+
+                // Draw East-West Vehicles (moving left-to-right in bottom lane)
+                for (const c of m1.carsEW) {
+                    const vx = cx + c.pos;
+                    const vy = cy + roadHalf / 2;
+                    ctx.fillStyle = c.speed < 8 ? '#fb7185' : '#fbbf24';
+                    ctx.beginPath();
+                    ctx.roundRect(vx - 8, vy - 6, 16, 12, 3);
+                    ctx.fill();
+                }
+
+                // Direction Labels
+                ctx.fillStyle = '#64748b';
+                ctx.font = '600 10px JetBrains Mono';
+                ctx.textAlign = 'left';
+                ctx.fillText(`λ_NS = ${m1.lambdaNS} veh/h`, cx + roadHalf + 12, 24);
+                ctx.fillText(`λ_EW = ${m1.lambdaEW} veh/h`, 14, cy - roadHalf - 10);
+            }
+
+            // Draw Webster Delay Curve
+            const chart = canvases['canvas-webster-chart'];
+            if (chart) {
+                const { ctx, width, height } = chart;
+                ctx.clearRect(0, 0, width, height);
+
+                const padL = 44, padR = 16, padT = 18, padB = 26;
+                const plotW = width - padL - padR;
+                const plotH = height - padT - padB;
+                const minC = 30, maxC = 140, maxD = 120;
+
+                ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+                ctx.lineWidth = 1;
+                ctx.font = '10px JetBrains Mono';
+                ctx.fillStyle = '#64748b';
+                ctx.textAlign = 'right';
+
+                for (let i = 0; i <= 4; i++) {
+                    const y = padT + (plotH * i) / 4;
+                    ctx.beginPath();
+                    ctx.moveTo(padL, y);
+                    ctx.lineTo(padL + plotW, y);
+                    ctx.stroke();
+                    ctx.fillText(`${Math.round(maxD * (1 - i / 4))}s`, padL - 6, y + 3);
+                }
+
+                ctx.textAlign = 'center';
+                for (let cTick = 40; cTick <= 140; cTick += 20) {
+                    const x = padL + ((cTick - minC) / (maxC - minC)) * plotW;
+                    ctx.fillText(`${cTick}s`, x, height - 7);
+                }
+
+                // Plot Delay Curve d(C) using optimal green split
+                const optSplit = state.metrics.yNS / Math.max(0.01, state.metrics.Y);
+                ctx.beginPath();
+                for (let c = minC; c <= maxC; c += 2) {
+                    const m = computeWebsterMetrics(c, optSplit);
+                    const px = padL + ((c - minC) / (maxC - minC)) * plotW;
+                    const py = padT + plotH - Math.min(plotH, (m.avgDelay / maxD) * plotH);
+                    if (c === minC) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2.2;
+                ctx.stroke();
+
+                // Optimal Co Marker
+                const coX = padL + ((state.metrics.Co - minC) / (maxC - minC)) * plotW;
+                const coM = computeWebsterMetrics(state.metrics.Co, optSplit);
+                const coY = padT + plotH - Math.min(plotH, (coM.avgDelay / maxD) * plotH);
+
+                ctx.beginPath();
+                ctx.arc(coX, coY, 5.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#10b981';
+                ctx.fill();
+                ctx.fillStyle = '#10b981';
+                ctx.fillText(`Optimal Co=${Math.round(state.metrics.Co)}s`, coX, Math.max(padT + 10, coY - 10));
+
+                // Current Operating Cycle Marker
+                const curX = padL + ((m1.cycle - minC) / (maxC - minC)) * plotW;
+                const curY = padT + plotH - Math.min(plotH, (state.metrics.avgDelay / maxD) * plotH);
+                ctx.beginPath();
+                ctx.arc(curX, curY, 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#38bdf8';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.fill();
+                ctx.stroke();
+            }
+        }
+
+        // =========================================================================
+        // 4. MODE 3: GREEN WAVE SYNCHRONIZATION (OFFSET & SPACE-TIME DIAGRAM)
+        // =========================================================================
+        let m2 = {
+            speedKmh: 50,    // km/h
+            spacingM: 300,   // meters between signals
+            cycle: 40,       // seconds
+            offset: 0,       // seconds offset per signal
+            simTime: 0,      // global clock (s)
+            platoons: [],    // active vehicles on arterial
+            trajectories: [],// recorded (t, x) paths for Space-Time diagram
+            platoonTimer: 0,
+            totalStops: 0
+        };
+
+        function updateMode2Params() {
+            m2.speedKmh = parseInt(document.getElementById('slider-gw-speed').value);
+            m2.spacingM = parseInt(document.getElementById('slider-gw-dist').value);
+            m2.cycle = parseInt(document.getElementById('slider-gw-cycle').value);
+            m2.offset = parseFloat(document.getElementById('slider-gw-offset').value);
+
+            const speedMs = m2.speedKmh / 3.6;
+            const idealOffset = (m2.spacingM / speedMs) % m2.cycle;
+
+            document.getElementById('val-gw-speed').textContent = m2.speedKmh;
+            document.getElementById('val-gw-ms').textContent = speedMs.toFixed(1);
+            document.getElementById('val-gw-dist').textContent = m2.spacingM;
+            document.getElementById('val-gw-cycle').textContent = m2.cycle;
+            document.getElementById('val-gw-offset').textContent = m2.offset.toFixed(1);
+            document.getElementById('ideal-offset-hint').textContent = idealOffset.toFixed(1);
+
+            // Update slider max to match cycle length
+            document.getElementById('slider-gw-offset').max = m2.cycle;
+
+            // Update telemetry cards
+            document.getElementById('stat-ideal-offset').textContent = idealOffset.toFixed(1);
+            const greenDuration = m2.cycle * 0.5;
+            const offsetError = Math.min(Math.abs(m2.offset - idealOffset), m2.cycle - Math.abs(m2.offset - idealOffset));
+            const bandwidth = Math.max(0, greenDuration - 3 * offsetError);
+            document.getElementById('stat-bandwidth').textContent = bandwidth.toFixed(1);
+            document.getElementById('stat-corridor-time').textContent = ((3 * m2.spacingM) / speedMs).toFixed(1);
+
+            const badge = document.getElementById('gw-sync-badge');
+            if (offsetError < 1.2) {
+                badge.textContent = "SYNCHRONIZED GREEN WAVE";
+                badge.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+            } else {
+                badge.textContent = `OFFSET ERROR: ${offsetError.toFixed(1)}s`;
+                badge.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30";
+            }
+        }
+
+        function syncGreenWave() {
+            const speedMs = m2.speedKmh / 3.6;
+            const idealOffset = Number(((m2.spacingM / speedMs) % m2.cycle).toFixed(1));
+            document.getElementById('slider-gw-offset').value = idealOffset;
+            m2.totalStops = 0;
+            m2.trajectories = [];
+            updateMode2Params();
+            spawnPlatoon();
+        }
+
+        function isSignalGreen(signalIdx, t) {
+            const localT = ((t - signalIdx * m2.offset) % m2.cycle + m2.cycle) % m2.cycle;
+            return localT < (m2.cycle * 0.5);
+        }
+
+        function spawnPlatoon() {
+            // Spawn 4 vehicles spaced by 18m at start of corridor
+            for (let i = 0; i < 4; i++) {
+                const startX = -i * 22;
+                const traj = [{ t: m2.simTime, x: Math.max(0, startX) }];
+                m2.platoons.push({
+                    x: startX,
+                    v: m2.speedKmh / 3.6,
+                    stopped: false,
+                    traj
+                });
+                m2.trajectories.push(traj);
+            }
+            if (m2.trajectories.length > 24) {
+                m2.trajectories.splice(0, m2.trajectories.length - 24);
+            }
+        }
+
+        function stepMode2(dt) {
+            m2.simTime += dt;
+            const vDesign = m2.speedKmh / 3.6;
+            const totalCorridorM = m2.spacingM * 3 + 120;
+
+            // Periodically spawn a platoon aligned with Signal 0's green onset
+            const sig0Local = m2.simTime % m2.cycle;
+            if (sig0Local < dt * 1.2 && m2.platoonTimer <= 0) {
+                spawnPlatoon();
+                m2.platoonTimer = m2.cycle * 0.8;
+            }
+            if (m2.platoonTimer > 0) m2.platoonTimer -= dt;
+
+            for (let i = 0; i < m2.platoons.length; i++) {
+                const car = m2.platoons[i];
+                let targetV = vDesign;
+
+                // Check upcoming traffic signals (at x = 0, d, 2d, 3d)
+                for (let s = 0; s < 4; s++) {
+                    const sigX = s * m2.spacingM;
+                    const distToSig = sigX - car.x;
+                    if (distToSig > 0 && distToSig < 45 && !isSignalGreen(s, m2.simTime)) {
+                        targetV = Math.max(0, (distToSig / 45) * vDesign * 0.6);
+                        if (distToSig < 4) targetV = 0;
+                    }
+                }
+
+                // Car following spacing within platoon
+                if (i > 0) {
+                    const ahead = m2.platoons[i - 1];
+                    const gap = ahead.x - car.x - 8;
+                    if (gap < 18 && gap > -10) {
+                        targetV = Math.min(targetV, Math.max(0, (gap / 18) * vDesign));
+                    }
+                }
+
+                car.v += (targetV - car.v) * Math.min(1, dt * 8);
+                if (car.v < 0.8 && !car.stopped) {
+                    car.stopped = true;
+                    m2.totalStops++;
+                } else if (car.v > 3) {
+                    car.stopped = false;
+                }
+
+                car.x += car.v * dt;
+                if (car.x >= 0 && car.x <= m2.spacingM * 3 + 60) {
+                    car.traj.push({ t: m2.simTime, x: car.x });
+                }
+            }
+
+            m2.platoons = m2.platoons.filter(c => c.x < totalCorridorM);
+            document.getElementById('stat-platoon-stops').textContent = m2.totalStops;
+        }
+
+        function drawMode2() {
+            const totalDist = m2.spacingM * 3;
+            const padL = 55, padR = 45;
+
+            // 1. Draw Arterial Corridor
+            const art = canvases['canvas-arterial'];
+            if (art) {
+                const { ctx, width, height } = art;
+                ctx.clearRect(0, 0, width, height);
+
+                const roadY = height * 0.56;
+                const usableW = width - padL - padR;
+
+                // Road strip
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(0, roadY - 18, width, 36);
+
+                // Center dashed line
+                ctx.save();
+                ctx.setLineDash([12, 10]);
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(0, roadY);
+                ctx.lineTo(width, roadY);
+                ctx.stroke();
+                ctx.restore();
+
+                // Draw 4 Intersections & Signals
+                for (let s = 0; s < 4; s++) {
+                    const sx = padL + (s / 3) * usableW;
+                    const green = isSignalGreen(s, m2.simTime);
+
+                    // Cross street
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(sx - 12, roadY - 52, 24, 104);
+
+                    // Stop bar
+                    ctx.strokeStyle = '#f8fafc';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(sx - 14, roadY);
+                    ctx.lineTo(sx - 14, roadY + 18);
+                    ctx.stroke();
+
+                    // Signal Mast & Light
+                    ctx.fillStyle = '#0f172a';
+                    ctx.strokeStyle = '#475569';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.roundRect(sx - 10, roadY - 58, 20, 20, 5);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    const col = green ? '#10b981' : '#f43f5e';
+                    ctx.beginPath();
+                    ctx.arc(sx, roadY - 48, 5.5, 0, Math.PI * 2);
+                    ctx.fillStyle = col;
+                    ctx.shadowColor = col;
+                    ctx.shadowBlur = 12;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+
+                    // Label
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '600 10px JetBrains Mono';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`INT ${s + 1} (${s * m2.spacingM}m)`, sx, roadY + 46);
+                }
+
+                // Draw Platoon Vehicles
+                for (const car of m2.platoons) {
+                    const cx = padL + (car.x / Math.max(1, totalDist)) * usableW;
+                    if (cx < -20 || cx > width + 20) continue;
+                    ctx.fillStyle = car.v < 1.5 ? '#fb7185' : '#38bdf8';
+                    ctx.beginPath();
+                    ctx.roundRect(cx - 8, roadY + 3, 16, 10, 3);
+                    ctx.fill();
+                }
+            }
+
+            // 2. Draw Space-Time Diagram (X = Time Window, Y = Distance along Corridor)
+            const st = canvases['canvas-spacetime'];
+            if (st) {
+                const { ctx, width, height } = st;
+                ctx.clearRect(0, 0, width, height);
+
+                const pL = 55, pR = 20, pT = 18, pB = 28;
+                const plotW = width - pL - pR;
+                const plotH = height - pT - pB;
+                const timeWindow = Math.max(60, m2.cycle * 2.2);
+                const tEnd = m2.simTime;
+                const tStart = tEnd - timeWindow;
+
+                // Horizontal distance lines for each of the 4 intersections + Signal Phase Bands
+                for (let s = 0; s < 4; s++) {
+                    const y = pT + plotH - (s / 3) * plotH;
+
+                    // Draw Green & Red horizontal bands along intersection s
+                    const stepT = 0.5;
+                    for (let t = tStart; t < tEnd; t += stepT) {
+                        const x1 = pL + ((t - tStart) / timeWindow) * plotW;
+                        const x2 = pL + ((Math.min(tEnd, t + stepT) - tStart) / timeWindow) * plotW;
+                        const green = isSignalGreen(s, t);
+                        ctx.fillStyle = green ? 'rgba(16, 185, 129, 0.65)' : 'rgba(244, 63, 94, 0.65)';
+                        ctx.fillRect(x1, y - 4, Math.max(1, x2 - x1 + 0.5), 8);
+                    }
+
+                    // Y-axis label
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '10px JetBrains Mono';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(`${s * m2.spacingM}m`, pL - 8, y + 3);
+                }
+
+                // Ideal Green Wave Reference Band (from Signal 0 green phases)
+                const vDesign = m2.speedKmh / 3.6;
+                const travelTimeTotal = totalDist / vDesign;
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(pL, pT, plotW, plotH);
+                ctx.clip();
+
+                const firstCycleIdx = Math.floor((tStart - travelTimeTotal) / m2.cycle);
+                const lastCycleIdx = Math.ceil(tEnd / m2.cycle);
+                for (let m = firstCycleIdx; m <= lastCycleIdx; m++) {
+                    const gStart = m * m2.cycle;
+                    const gEnd = gStart + m2.cycle * 0.5;
+
+                    const x0Start = pL + ((gStart - tStart) / timeWindow) * plotW;
+                    const x0End = pL + ((gEnd - tStart) / timeWindow) * plotW;
+                    const x3Start = pL + ((gStart + travelTimeTotal - tStart) / timeWindow) * plotW;
+                    const x3End = pL + ((gEnd + travelTimeTotal - tStart) / timeWindow) * plotW;
+
+                    ctx.fillStyle = 'rgba(16, 185, 129, 0.10)';
+                    ctx.beginPath();
+                    ctx.moveTo(x0Start, pT + plotH);
+                    ctx.lineTo(x0End, pT + plotH);
+                    ctx.lineTo(x3End, pT);
+                    ctx.lineTo(x3Start, pT);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // Draw Recorded Vehicle Trajectories x(t)
+                for (const traj of m2.trajectories) {
+                    if (traj.length < 2) continue;
+                    ctx.beginPath();
+                    let started = false;
+                    for (const pt of traj) {
+                        if (pt.t < tStart) continue;
+                        const px = pL + ((pt.t - tStart) / timeWindow) * plotW;
+                        const py = pT + plotH - (pt.x / Math.max(1, totalDist)) * plotH;
+                        if (!started) {
+                            ctx.moveTo(px, py);
+                            started = true;
+                        } else {
+                            ctx.lineTo(px, py);
+                        }
+                    }
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 1.8;
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // X-axis Time Labels
+                ctx.fillStyle = '#64748b';
+                ctx.font = '10px JetBrains Mono';
+                ctx.textAlign = 'center';
+                ctx.fillText(`t - ${Math.round(timeWindow)}s`, pL + 20, height - 8);
+                ctx.fillText('Time t (seconds) →', pL + plotW / 2, height - 8);
+                ctx.fillText(`t = ${m2.simTime.toFixed(0)}s`, pL + plotW - 20, height - 8);
+            }
+        }
+
+        // =========================================================================
+        // 5. MAIN 60FPS ANIMATION LOOP
+        // =========================================================================
+        let lastTimestamp = 0;
+        function animateLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            if (activeTab === 0) {
+                const tel = stepMode0(dt);
+                drawMode0(tel);
+            } else if (activeTab === 1) {
+                const st = stepMode1(dt);
+                drawMode1(st);
+            } else if (activeTab === 2) {
+                stepMode2(dt);
+                drawMode2();
+            }
+
+            requestAnimationFrame(animateLoop);
+        }
+
+        window.onload = function () {
+            renderFormulas();
+            resizeAllCanvases();
+            initVehiclesMode0();
+            updateMode0Params();
+            updateMode1Params();
+            updateMode2Params();
+            spawnPlatoon();
+            requestAnimationFrame(animateLoop);
+        };
+    </script>
+</body>
+</html>
